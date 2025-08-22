@@ -1,14 +1,16 @@
 // Tarea02Backend/app.js
 const express = require('express');
 const cors = require('cors');
-const dotenv = require('dotenv');
+require('dotenv').config();
 const mysql = require('mysql2/promise');
-
-dotenv.config();
 
 const app = express();
 
-// Conexión a la base de datos MySQL
+// middlewares
+app.use(cors());
+app.use(express.json());
+
+// Configuración de la conexión a la base de datos
 const db = mysql.createPool({
   host: process.env.DB_HOST,
   user: process.env.DB_USER,
@@ -17,15 +19,19 @@ const db = mysql.createPool({
   port: process.env.DB_PORT || 3306,
 });
 
-// Middleware para inyectar la conexión en req.db
-app.use((req, res, next) => {
-  req.db = db;
-  next();
-});
+// Probar la conexión al iniciar el servidor
+(async () => {
+  try {
+    const connection = await db.getConnection();
+    await connection.ping();
+    console.log('Conexión a Aurora MySQL exitosa!');
+    connection.release();
+  } catch (error) {
+    console.error('Error al conectar con Aurora MySQL:', error.message);
+  }
+})();
 
-// middlewares
-app.use(cors());
-app.use(express.json());
+app.set('db', db);
 
 // ruta base
 app.get('/', (req, res) => {
@@ -35,15 +41,5 @@ app.get('/', (req, res) => {
 // importar rutas
 const userRoutes = require('./routes/user.routes');
 app.use('/api/users', userRoutes);
-
-// Endpoint de prueba de conexión
-app.get('/api/db-test', async (req, res) => {
-  try {
-    const [rows] = await req.db.query('SELECT 1 + 1 AS result');
-    res.json({ ok: true, result: rows[0].result });
-  } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
-  }
-});
 
 module.exports = app;
